@@ -22,7 +22,6 @@ const shell     = require("shelljs")
 const execa     = require("execa")
 const zip       = require("cross-zip")
 const got       = require("got")
-const mkdirp    = require("mkdirp")
 const tmp       = require("tmp")
 const spawn     = require("cross-spawn")
 
