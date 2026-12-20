@@ -179,12 +179,9 @@ async function extractSdk(work) {
       const tar = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
       run(tar, ['-xf', zip, '-C', tools])
       const out = path.join(work, 'sdk')
-      run(path.join(tools, 'innoextract.exe'), [
-        '--quiet', '--output-dir', out,
-        '--include', 'app/Include', '--include', 'app/Lib',
-        '--include', 'app/Bin/x64', '--include', 'app/Bin/x86',
-        archive,
-      ])
+      // Extract everything: the Windows build of innoextract 1.9 extracts
+      // nothing from this installer when given --include filters.
+      run(path.join(tools, 'innoextract.exe'), ['--quiet', '--output-dir', out, archive])
       return await locateSdk(out)
     }
     default:
