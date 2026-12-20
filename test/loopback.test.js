@@ -157,13 +157,22 @@ describe('loopback', { skip, timeout: 60000 }, () => {
     await stop()
 
     const burst = Array.from({ length: 20 }, (_, i) => sender.video(frame(i + 1)))
+    // NDI may drop frames of an unclocked burst; the ones that arrive must
+    // still be in order. Read until the last frame or a quiet second.
     const received = []
-    while (received.length < 20) {
-      const { timecode } = await receiver.video(5000)
+    for (;;) {
+      let timecode
+      try {
+        ;({ timecode } = await receiver.video(1000))
+      } catch (error) {
+        if (error.code === 'ERR_NDI_TIMEOUT') break
+        throw error
+      }
       if (timecode > 0n) received.push(Number(timecode))
       if (timecode === 20n) break
     }
     await Promise.all(burst)
+    assert.ok(received.length > 0, 'no frame of the burst arrived')
     assert.deepEqual(received, [...received].sort((a, b) => a - b))
   })
 
