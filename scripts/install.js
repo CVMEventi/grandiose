@@ -180,16 +180,27 @@ async function extractSdk(work) {
       run(tar, ['-xf', zip, '-C', tools])
       const out = path.join(work, 'sdk')
       run(path.join(tools, 'innoextract.exe'), [
-        '--silent', '--output-dir', out,
+        '--quiet', '--output-dir', out,
         '--include', 'app/Include', '--include', 'app/Lib',
         '--include', 'app/Bin/x64', '--include', 'app/Bin/x86',
         archive,
       ])
-      return path.join(out, 'app')
+      return await locateSdk(out)
     }
     default:
       throw new Error(`Unsupported platform ${process.platform}`)
   }
+}
+
+// Returns the SDK root: the folder whose include directory holds the main header.
+async function locateSdk(dir) {
+  const files = await fs.readdir(dir, { recursive: true })
+  const header = files.find((file) => path.basename(file) === 'Processing.NDI.Lib.h')
+  if (!header) {
+    const listing = files.slice(0, 40).join('\n  ')
+    throw new Error(`The NDI SDK headers were not found in ${dir}. It contains:\n  ${listing || '(nothing)'}`)
+  }
+  return path.dirname(path.dirname(path.join(dir, header)))
 }
 
 async function copyInto(dir, from, name = path.basename(from)) {
