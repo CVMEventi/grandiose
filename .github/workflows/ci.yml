@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+    env:
+      GRANDIOSE_CACHE_DIR: ${{ github.workspace }}/.ndi-cache
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+
+      # The SDK download is large (about 450 MB on macOS); keep it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: .ndi-cache
+          key: ndi-sdk-6-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install NDI runtime dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libavahi-client3 avahi-daemon
+          sudo systemctl start avahi-daemon
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test

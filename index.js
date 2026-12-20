@@ -1,4 +1,6 @@
-/* Copyright 2018 Streampunk Media Ltd.
+/*
+  Copyright 2018 Streampunk Media Ltd.
+  Modifications copyright 2026 CVM Eventi
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -13,124 +15,178 @@
   limitations under the License.
 */
 
-const path = require("path")
+import { createRequire } from 'node:module'
 
-const addon = isSupportedPlatform()
-  ? require('bindings')({
-    bindings: "grandiose",
-    module_root: path.resolve(__dirname)
-  })
-  : {
-    version () { return null },
-    isSupportedCPU () { return false },
-    initialize () { return null },
-    destroy () { return null },
-    send () { return null },
-    receive () { return null },
-    routing () { return null },
-    find: { apply () { return null } }
+const require = createRequire(import.meta.url)
+
+let addon = null
+let loadError = null
+try {
+  addon = require('./build/Release/grandiose.node')
+} catch (error) {
+  loadError = error
+}
+
+const fourCC = (code) =>
+  (code.charCodeAt(0) | (code.charCodeAt(1) << 8) | (code.charCodeAt(2) << 16) | (code.charCodeAt(3) << 24)) >>> 0
+
+/** Pixel formats of video frames. */
+export const FourCC = Object.freeze({
+  UYVY: fourCC('UYVY'),
+  UYVA: fourCC('UYVA'),
+  P216: fourCC('P216'),
+  PA16: fourCC('PA16'),
+  YV12: fourCC('YV12'),
+  I420: fourCC('I420'),
+  NV12: fourCC('NV12'),
+  BGRA: fourCC('BGRA'),
+  BGRX: fourCC('BGRX'),
+  RGBA: fourCC('RGBA'),
+  RGBX: fourCC('RGBX'),
+  NA48: fourCC('NA48'),
+  NB48: fourCC('NB48'),
+  NA4G: fourCC('NA4G'),
+  NB4G: fourCC('NB4G'),
+})
+
+/** Field layout of video frames. */
+export const FrameType = Object.freeze({
+  Interlaced: 0,
+  Progressive: 1,
+  Field0: 2,
+  Field1: 3,
+})
+
+/** Pixel formats a receiver asks NDI to deliver. */
+export const ColorFormat = Object.freeze({
+  BGRX_BGRA: 0,
+  UYVY_BGRA: 1,
+  RGBX_RGBA: 2,
+  UYVY_RGBA: 3,
+  Fastest: 100,
+  Best: 101,
+  Best444: 102,
+  /** Windows only: bottom-up BGRX/BGRA with a negative stride. */
+  BGRX_BGRA_Flipped: 1000,
+})
+
+/** How much of a source a receiver asks for. */
+export const Bandwidth = Object.freeze({
+  MetadataOnly: -10,
+  AudioOnly: 10,
+  Lowest: 0,
+  Highest: 100,
+  VideoOnlyLowest: 1,
+  VideoOnlyHighest: 101,
+})
+
+/** Sample layout of received audio. */
+export const AudioFormat = Object.freeze({
+  /** 32-bit float, one block per channel (NDI's native layout). */
+  Float32Planar: 0,
+  /** 32-bit float, channels interleaved. */
+  Float32Interleaved: 1,
+  /** 16-bit signed integer, channels interleaved. */
+  Int16Interleaved: 2,
+})
+
+function unsupportedError() {
+  const reason = loadError ? `: ${loadError.message}` : ''
+  return Object.assign(
+    new Error(`The grandiose native addon is not available on ${process.platform}-${process.arch}${reason}`),
+    { code: 'ERR_NDI_UNSUPPORTED', cause: loadError ?? undefined },
+  )
+}
+
+function unavailable() {
+  return class {
+    constructor() {
+      throw unsupportedError()
+    }
   }
-
-const NDI_LIB_FOURCC = (ch0, ch1, ch2, ch3) =>
-	(ch0.charCodeAt(0) | (ch1.charCodeAt(0) << 8) | (ch2.charCodeAt(0) << 16) | (ch3.charCodeAt(0) << 24))
-
-const FOURCC_UYVY = NDI_LIB_FOURCC("U", "Y", "V", "Y")
-const FOURCC_UYVA = NDI_LIB_FOURCC("U", "Y", "V", "A")
-const FOURCC_P216 = NDI_LIB_FOURCC("P", "2", "1", "6")
-const FOURCC_PA16 = NDI_LIB_FOURCC("P", "A", "1", "6")
-const FOURCC_YV12 = NDI_LIB_FOURCC("Y", "V", "1", "2")
-const FOURCC_I420 = NDI_LIB_FOURCC("I", "4", "2", "0")
-const FOURCC_NV12 = NDI_LIB_FOURCC("N", "V", "1", "2")
-const FOURCC_BGRA = NDI_LIB_FOURCC("B", "G", "R", "A")
-const FOURCC_BGRX = NDI_LIB_FOURCC("B", "G", "R", "X")
-const FOURCC_RGBA = NDI_LIB_FOURCC("R", "G", "B", "A")
-const FOURCC_RGBX = NDI_LIB_FOURCC("R", "G", "B", "X")
-const FOURCC_FLTp = NDI_LIB_FOURCC("F", "L", "T", "p")
-
-class FourCC {
-  static UYVY = FOURCC_UYVY;
-  static UYVA = FOURCC_UYVA;
-  static P216 = FOURCC_P216;
-  static PA16 = FOURCC_PA16;
-  static YV12 = FOURCC_YV12;
-  static I420 = FOURCC_I420;
-  static NV12 = FOURCC_NV12;
-  static BGRA = FOURCC_BGRA;
-  static BGRX = FOURCC_BGRX;
-  static RGBA = FOURCC_RGBA;
-  static RGBX = FOURCC_RGBX;
-  static FLTp = FOURCC_FLTp;
 }
 
-class ColorFormat {
-  static BGRX_BGRA = 0; // No alpha channel: BGRX, Alpha channel: BGRA
-  static UYVY_BGRA = 1; // No alpha channel: UYVY, Alpha channel: BGRA
-  static RGBX_RGBA = 2; // No alpha channel: RGBX, Alpha channel: RGBA
-  static UYVY_RGBA = 3; // No alpha channel: UYVY, Alpha channel: RGBA
-  static Fastest = 100;
-  static Best = 101;
+const joinList = (value) => (Array.isArray(value) ? value.join(',') : value)
 
-  // On Windows there are some APIs that require bottom to top images in RGBA format. Specifying
-  // this format will return images in this format. The image data pointer will still point to the
-  // "top" of the image, althought he stride will be negative. You can get the "bottom" line of the image
-  // using : video_data.p_data + (video_data.yres - 1)*video_data.line_stride_in_bytes
-  static BGRX_BGRA_FLIPPED = 200;
+function withLists(options, ...keys) {
+  if (options == null || typeof options !== 'object') return options
+  const result = { ...options }
+  for (const key of keys) if (key in result) result[key] = joinList(result[key])
+  return result
 }
 
-class Bandwidth {
-  static MetadataOnly = -10; // Receive metadata.
-  static AudioOnly = 10; // Receive metadata, audio.
-  static Lowest = 0; // Receive metadata, audio, video at a lower bandwidth and resolution.
-  static Highest = 100; // Receive metadata, audio, video at full resolution.
-}
-
-class FrameType {
-  static Progressive = 1;
-  static Interlaced = 0;
-  static Field0 = 2;
-  static Field1 = 3;
-}
-
-class AudioFormat {
-  // Default NDI audio format
-  // Channels stored one after the other in each block - 32-bit floating point values
-  static Float32Separate = 0;
-  // Alternative NDI audio foramt
-  // Channels stored as channel-interleaved 32-bit floating point values
-  static Float32Interleaved = 1;
-  // Alternative NDI audio format
-  // Channels stored as channel-interleaved 16-bit integer values
-  static Int16Interleaved = 2;
-}
-
-let find = function (...args) {
-  if (args.length === 0) return addon.find();
-  if (Array.isArray(args[0].groups)) {
-    args[0].groups = args[0].groups.reduce((x, y) => x + ',' + y);
+/** Discovers NDI sources on the network. */
+export class Finder extends (addon?.Finder ?? unavailable()) {
+  constructor(options = {}) {
+    super(withLists(options, 'groups', 'extraIPs'))
   }
-  if (Array.isArray(args[0].extraIPs)) {
-    args[0].extraIPs = args[0].extraIPs.reduce((x, y) => x + ',' + y);
+}
+
+/** Publishes an NDI source. */
+export class Sender extends (addon?.Sender ?? unavailable()) {
+  constructor(options) {
+    super(withLists(options, 'groups'))
   }
-  return addon.find.apply(null, args);
 }
 
-function isSupportedPlatform () {
-  return process.platform === 'darwin' || process.platform === 'linux' ||
-    (process.platform === 'win32' && ['ia32', 'x64'].includes(process.arch))
+/** Receives video, audio and metadata from an NDI source. */
+export class Receiver extends (addon?.Receiver ?? unavailable()) {
+  /** Yields every frame until the receiver is destroyed. */
+  async *frames(options = {}) {
+    while (!this.destroyed) {
+      const frame = await this.capture(options)
+      if (frame !== null) yield frame
+    }
+  }
 }
 
-module.exports = {
-  version: addon.version,
-  isSupportedCPU: addon.isSupportedCPU,
-  initialize: addon.initialize,
-  destroy: addon.destroy,
-  find: find,
-  receive: addon.receive,
-  send: addon.send,
-  routing: addon.routing,
-  ColorFormat,
-  FrameType,
+/** Publishes an NDI source that forwards another source. */
+export class Routing extends (addon?.Routing ?? unavailable()) {
+  constructor(options) {
+    super(withLists(options, 'groups'))
+  }
+}
+
+for (const Class of [Finder, Sender, Receiver, Routing]) {
+  Class.prototype[Symbol.asyncDispose] = function () {
+    return this.destroy()
+  }
+}
+
+/** Finds sources once: waits until at least one appears or the timeout passes. */
+export async function find(options = {}) {
+  const { timeout = 5000, ...finderOptions } = options
+  await using finder = new Finder(finderOptions)
+  const deadline = Date.now() + timeout
+  let sources = finder.sources()
+  while (sources.length === 0 && Date.now() < deadline) {
+    await finder.wait(Math.max(0, deadline - Date.now()))
+    sources = finder.sources()
+  }
+  return sources
+}
+
+/** Whether the native addon loaded and NDI supports this CPU. */
+export function isSupported() {
+  return addon !== null && addon.isSupportedCPU()
+}
+
+/** The version of the NDI runtime, or null when the addon is not available. */
+export function version() {
+  return addon?.version() ?? null
+}
+
+export default {
+  Finder,
+  Sender,
+  Receiver,
+  Routing,
+  find,
+  isSupported,
+  version,
   FourCC,
+  FrameType,
+  ColorFormat,
   Bandwidth,
   AudioFormat,
-};
+}
