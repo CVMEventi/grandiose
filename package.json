@@ -1,33 +1,56 @@
 {
-    "name":        "grandiose",
-    "version":     "0.0.4",
-    "description": "Node.JS native bindings to the Newtek NDI SDK.",
-    "homepage":    "https://github.com/Streampunk/grandiose#readme",
-    "keywords":    [ "Newtek", "NDI", "network", "device", "interface" ],
-    "author":      "Streampunk Media et al",
-    "license":     "Apache-2.0",
-    "main":        "index.js",
-    "gypfile":     true,
-    "repository":  { "type": "git", "url": "git+https://github.com/Streampunk/grandiose.git" },
-    "bugs":        { "url": "https://github.com/Streampunk/grandiose/issues" },
-    "dependencies": {
-        "bindings":         "1.5.0",
-        "got":              "^11.8.3",
-        "mkdirp":           "1.0.4",
-        "tmp":              "0.2.1",
-        "execa":            "5.1.1",
-        "cross-zip":        "4.0.0",
-        "shelljs":          "0.8.5",
-        "cross-spawn":      "7.0.3"
+  "name": "grandiose",
+  "version": "1.0.0",
+  "description": "Node.js native bindings to the NDI 6 SDK: find, send and receive NDI video, audio and metadata.",
+  "keywords": ["NDI", "video", "audio", "streaming", "network", "native"],
+  "license": "Apache-2.0",
+  "contributors": [
+    "Streampunk Media Ltd.",
+    "Dr. Ralf S. Engelschall",
+    "CVM Eventi"
+  ],
+  "homepage": "https://github.com/CVMEventi/grandiose#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CVMEventi/grandiose.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CVMEventi/grandiose/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
     },
-    "devDependencies": {
-        "shx":              "0.3.4"
-    },
-    "scripts": {
-        "install":          "node ndi.js",
-        "build":            "node-gyp rebuild && rm build/node_gyp_bins/python3",
-        "build:arm":        "CXX=arm-linux-gnueabihf-g++ node-gyp rebuild --arch\"arm\" --target_arch=\"arm\" && rm build/node_gyp_bins/python3",
-        "test":             "node scratch/scratchVersion.js",
-        "clean":            "shx rm -rf ndi build"
-    }
+    "./package.json": "./package.json"
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "binding.gyp",
+    "src/",
+    "scripts/install.js"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "os": ["darwin", "linux", "win32"],
+  "gypfile": true,
+  "scripts": {
+    "install": "node scripts/install.js",
+    "build": "node-gyp rebuild",
+    "test": "node --test test/*.test.js",
+    "typecheck": "tsc",
+    "clean": "node -e \"for (const d of ['build', 'ndi']) require('node:fs').rmSync(d, { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "node-addon-api": "^8.9.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "node-gyp": "^13.2.0",
+    "typescript": "^7.1.2"
+  }
 }
